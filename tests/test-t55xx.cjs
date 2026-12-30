@@ -1,0 +1,20 @@
+const vm=require('vm'),fs=require('fs'),path=require('path'),assert=require('assert');
+const root=fs.existsSync(path.join(__dirname,'../desktop/assets'))?path.join(__dirname,'../desktop/assets'):path.join(__dirname,'../../desktop/assets');
+let els={};const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(new Set(ids).size,ids.length);
+function element(){return {textContent:'',value:'',checked:false,hidden:false,disabled:false,children:[],style:{setProperty(){}},classList:{toggle(){},add(){},remove(){}},replaceChildren(...kids){this.children=kids},append(...kids){this.children.push(...kids)},setAttribute(){}}}
+const ctx=vm.createContext({window:{Campo:{}},document:{getElementById(id){assert(ids.includes(id),'missing DOM id: '+id);return els[id]??=element()},createElement:element,createDocumentFragment:element},localStorage:{getItem(){return '[]'}},console,JSON,setTimeout(){},clearTimeout(){},setInterval(){},confirm(){return true}});
+let code=fs.readFileSync(path.join(root,'app.js'),'utf8').replace(/filters\(\);scanMode\('hf'\);renderAudit\(true\);poll\(\);setInterval[\s\S]*$/,'');
+vm.runInContext(code,ctx);
+vm.runInContext(fs.readFileSync(path.join(root,'t55xx.js'),'utf8'),ctx);
+assert.equal(els.t55LiveMap.children.length,8);assert.equal(els.t55LabMap.children.length,8);
+assert.equal(els.t55Detect.disabled,true);assert.equal(els.t55LabBits.children.length,32);
+vm.runInContext(`state={status:'ready',busy:false,t55:{operation:'read',status:'finished',block:2,config:'00083040',data:'11223344',protection:'No',chip:'T55x7',modulation:'ASK',rate:'RF/64'}};t55Selected=2;t55Render(true)`,ctx);
+assert.equal(els.t55Value.textContent,'11223344');assert.equal(els.t55LiveBits.children.length,32);assert.equal(els.t55Read.disabled,true);
+els.t55LabConfirm.checked=true;vm.runInContext('t55Render(true)',ctx);assert.equal(els.t55Read.disabled,false);
+vm.runInContext('t55Selected=7;t55Render(true)',ctx);assert.equal(els.t55Read.disabled,true);
+vm.runInContext(`state={status:'ready',busy:false,t55:{operation:'detect',status:'unconfirmed'}};t55Selected=2;t55Render(true)`,ctx);assert.equal(els.t55Value.textContent,'— — — —');
+vm.runInContext(`$('t55LabWord').value='ABCDEF01';t55EditWord();t55ApplyWord()`,ctx);assert.equal(vm.runInContext('t55Words[0]',ctx),'ABCDEF01');
+els.t55LabBits.children[0].onclick();assert.equal(els.t55LabWord.value,'2BCDEF01');
+vm.runInContext(`$('t55LabWord').value='INVALID';t55EditWord()`,ctx);assert.equal(els.t55Apply.disabled,true);
+console.log('PASS T55xx DOM logic: isolation, live control guards, offline words and bit editing, HTML ids.');

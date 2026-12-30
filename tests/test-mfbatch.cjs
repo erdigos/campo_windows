@@ -1,0 +1,30 @@
+const vm=require('vm'),fs=require('fs'),path=require('path'),assert=require('assert');
+const root=path.join(__dirname,'../desktop/assets'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(new Set(ids).size,ids.length);
+const els={},storage={};function element(){return {textContent:'',value:'',checked:false,hidden:false,disabled:false,className:'',children:[],classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},replaceChildren(...kids){this.children=kids},append(...kids){this.children.push(...kids)},setAttribute(){}}}
+const ctx=vm.createContext({window:{Campo:{}},document:{getElementById(id){assert(ids.includes(id),'missing DOM id: '+id);return els[id]??=element()},createElement:element,createDocumentFragment:element},localStorage:{getItem(k){return storage[k]||'[]'},setItem(k,v){storage[k]=v}},console,JSON,TextEncoder,setTimeout(){},clearTimeout(){},setInterval(){},confirm(){return true}});
+let code=fs.readFileSync(path.join(root,'app.js'),'utf8').replace(/filters\(\);scanMode\('hf'\);renderAudit\(true\);poll\(\);setInterval[\s\S]*$/,'');
+vm.runInContext(code,ctx);
+vm.runInContext(fs.readFileSync(path.join(root,'mflab.js'),'utf8'),ctx);
+vm.runInContext(fs.readFileSync(path.join(root,'mfbatch.js'),'utf8'),ctx);
+vm.runInContext("state={status:'offline',cardEpoch:1,cardUid:'',audit:''};renderAudit(true)",ctx);
+assert.equal(els.sectors.children.length,16);
+els.sectors.children[5].onclick();
+assert.equal(els.sectorInspectorRange.textContent,'Bloques 20–23');assert.equal(els.sectorBlockTiles.children.length,4);
+vm.runInContext('batchAddSector(5)',ctx);
+assert.equal(els.batchCount.textContent,'3 / 47');assert.equal(els.batchNotes.children.length,3);
+vm.runInContext('batchToggleSector(6)',ctx);assert.equal(els.batchCount.textContent,'6 / 47');vm.runInContext('batchToggleSector(6)',ctx);assert.equal(els.batchCount.textContent,'3 / 47');
+vm.runInContext('batchSelectAll();batchDemo()',ctx);
+assert.equal(els.batchCount.textContent,'47 / 47');assert.equal(els.batchNotes.children.length,47);
+assert.equal(els.batchNotes.children[0].children[1].value,'LAB-01');
+assert.equal(els.batchGrid.children.filter(x=>x.disabled===true).length,17);
+assert.equal(els.batchWrite.disabled,true);
+vm.runInContext("state.status='ready';$('batchConfirm').checked=true;$('batchKey').value='123456789ABC';batchRender(true)",ctx);
+assert.equal(els.batchWrite.disabled,false);assert.equal(els.batchCopy.disabled,true);
+vm.runInContext("state.lab={status:'source',batch:{hasSource:true,source:[{block:1,note:'LAB-01'}],total:1,checked:1}};batchRender()",ctx);
+assert.equal(els.batchCopy.disabled,false);assert.equal(els.batchSource.textContent,'1 nota');
+vm.runInContext("state.busy=true;state.lab.status='running';batchRender()",ctx);
+assert.equal(els.batchCopy.disabled,true);assert.equal(els.batchCancel.hidden,false);
+vm.runInContext("state.busy=false;batchClearSelection();setSize(40)",ctx);
+assert.equal(els.batchCount.textContent,'0 / 47');assert.equal(els.sectors.children.length,40);els.sectors.children[32].onclick();
+assert.equal(els.sectorInspectorRange.textContent,'Bloques 128–143');assert.equal(els.sectorBlockTiles.children.length,16);assert.equal(els.sectorToLab.disabled,true);
+console.log('PASS batch UI: 1K/4K visual inspector, block selection, reserved blocks, demo notes, source and button guards.')

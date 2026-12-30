@@ -1,0 +1,120 @@
+--- a/client/CMakeLists.txt
++++ b/client/CMakeLists.txt
+@@ -140,8 +140,8 @@
+         set(CFLAGS_EXTERNAL_LIB "CFLAGS=--target=${CMAKE_C_COMPILER_TARGET} -O2 -w")
+     endif (ANDROID)
+     set(EMBED_READLINE ON)
+-    set(EMBED_BZIP2 ON)
+-    set(EMBED_LZ4 ON)
++    set(EMBED_BZIP2 OFF)
++    set(EMBED_LZ4 OFF)
+     set(EMBED_GD ON)
+ endif (CMAKE_TOOLCHAIN_FILE)
+ 
+@@ -1041,7 +1041,7 @@
+     target_include_directories(proxmark3 PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+ endif()
+ 
+-target_compile_options(proxmark3 PUBLIC -Wall -Werror -Wno-missing-braces -Wno-format-zero-length -O3)
++target_compile_options(proxmark3 PUBLIC -Wall -Wno-missing-braces -Wno-format-zero-length -O3)
+ if (EMBED_READLINE)
+     if (NOT SKIPREADLINE EQUAL 1)
+         add_dependencies(proxmark3 ncurses readline)
+@@ -1064,8 +1064,8 @@
+     # but not Mingw64 https://fr.osdn.net/projects/mingw/lists/archive/users/2019-January/000199.html
+     target_compile_definitions(proxmark3 PRIVATE _ISOC99_SOURCE)
+ 
+-    set(CMAKE_C_FLAGS "-mno-ms-bitfields -fexec-charset=cp850 ${CMAKE_C_FLAGS}")
+-    set(CMAKE_CXX_FLAGS "-mno-ms-bitfields -fexec-charset=cp850 ${CMAKE_CXX_FLAGS}")
++    set(CMAKE_C_FLAGS "-mno-ms-bitfields ${CMAKE_C_FLAGS}")
++    set(CMAKE_CXX_FLAGS "-mno-ms-bitfields ${CMAKE_CXX_FLAGS}")
+ 
+     # link Winsock2
+     set(ADDITIONAL_LNK ws2_32 ${ADDITIONAL_LNK})
+@@ -1100,13 +1100,13 @@
+         ${ADDITIONAL_DIRS}
+ )
+ 
+-if (NOT APPLE)
++if (NOT APPLE AND NOT WIN32)
+     # required for Raspberry Pi, but breaks with clang (OSX). Need to be at the end of the linker line.
+     set(ADDITIONAL_LNK ${ADDITIONAL_LNK} -Wl,--as-needed -latomic -Wl,--no-as-needed)
+-else (NOT APPLE)
++elseif (APPLE)
+     #set_property(TARGET proxmark3 PROPERTY LINK_FLAGS "-Wl,-undefined dynamic_lookup")
+     set(ADDITIONAL_LNK ${ADDITIONAL_LNK} -Wl,-undefined,dynamic_lookup)
+-endif (NOT APPLE)
++endif ()
+ 
+ if (NOT JANSSON_FOUND)
+     set(ADDITIONAL_LNK pm3rrg_rdv4_jansson ${ADDITIONAL_LNK})
+@@ -1128,9 +1128,9 @@
+         ${PM3_BUNDLED_DEPS}
+         ${ADDITIONAL_LNK})
+ 
+-if (NOT SKIPPTHREAD EQUAL 1)
++if (NOT SKIPPTHREAD EQUAL 1 AND NOT ANDROID)
+     target_link_libraries(proxmark3 PRIVATE pthread)
+-endif (NOT SKIPPTHREAD EQUAL 1)
++endif (NOT SKIPPTHREAD EQUAL 1 AND NOT ANDROID)
+ 
+ if (NOT SKIPPYTHON EQUAL 1)
+     # OSX have a hard time compiling python3 dependency with older cmake.
+--- a/client/src/proxmark3.c
++++ b/client/src/proxmark3.c
+@@ -581,6 +581,9 @@
+ 
+                 // if there is a pipe from stdin
+                 if (stdinOnPipe) {
++                    if (getenv("CAMPO_BRIDGE")) {
++                        printf(g_session.pm3_present ? "\n@@CAMPO_READY@@\n" : "\n@@CAMPO_OFFLINE@@\n"); fflush(stdout);
++                    }
+                     // clear array
+                     memset(script_cmd_buf, 0, sizeof(script_cmd_buf));
+                     // get
+@@ -1736,6 +1739,8 @@
+         g_session.emoji_mode = EMO_ALTTEXT;
+     }
+ 
++    if (getenv("CAMPO_BRIDGE")) g_session.supports_colors = true;
++
+     // Let's take a baudrate ok for real UART, USB-CDC & BT don't use that info anyway
+     if (speed == 0) {
+         speed = USART_BAUD_RATE;
+--- a/client/src/util.c
++++ b/client/src/util.c
+@@ -135,11 +135,23 @@
+ #else
+ 
+ #include <conio.h>
++#include <windows.h>
++#include <io.h>
+ int kbd_enter_pressed(void) {
+     if ((s_kbd_hook != NULL) && s_kbd_hook()) {
+         return 1;
+     }
+ 
++    if (getenv("CAMPO_BRIDGE")) {
++        HANDLE h = (HANDLE)_get_osfhandle(_fileno(stdin));
++        DWORD available = 0;
++        if (PeekNamedPipe(h, NULL, 0, NULL, &available, NULL) && available) {
++            int c = getchar();
++            if (c == '\n' || c == '\r') return 1;
++            if (c != EOF) ungetc(c, stdin);
++        }
++        return 0;
++    }
+     int ret = 0;
+     while (kbhit()) {
+         ret |= getch() == '\r';
+--- a/client/src/ui.h
++++ b/client/src/ui.h
+@@ -32,7 +32,7 @@
+ 
+ // mingw gcc maps plain printf to ms_printf; client relies on C99 formats (UCRT / ANSI stdio)
+ #ifdef __MINGW32__
+-#define PM3_PRINTF_FORMAT gnu_printf
++#define PM3_PRINTF_FORMAT printf
+ #else
+ #define PM3_PRINTF_FORMAT printf
+ #endif

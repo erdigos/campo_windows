@@ -1,0 +1,60 @@
+CAMPO 2.5.0 · Windows x64
+=========================
+
+1. Cierra la versión anterior de Campo y cualquier cliente Iceman.
+2. Descomprime el ZIP en una carpeta nueva. Ejecuta Campo_Windows_2.5.0.exe.
+3. Conecta Proxmark3 Easy por USB. Elige su puerto COM y Conectar.
+   Se conserva Iceman integrado (029c9b02d, capacidades 14), sin flasheo.
+   Se necesita Edge o Chrome disponible para la ventana de aplicación.
+   No hace falta Termux, TCPUART, Go, Node o Python en Windows.
+
+SECTORES
+---------
+El mapa incluye indicadores A/B por sector, un inspector de sus bloques,
+diferenciación de fabricante/datos/trailer y el rango numérico correcto en
+Classic 1K y 4K. Los colores muestran resultados registrados, no permisos.
+Las herramientas de auditoría existentes no han cambiado: AutoPwn,
+comprobación y Recuperación dirigida (Hardnested de una clave). No se
+incluye un nuevo selector de Nested ni recuperación simultánea de claves.
+El botón Seleccionar sus bloques de datos en Laboratorio permite añadir
+los bloques de datos de un sector 1K al conjunto de prueba.
+
+LABORATORIO > COPIA DE CONJUNTOS
+-------------------------------
+- Selecciona de 1 a 47 bloques de datos, o usa Todos los datos. Pulsa
+  S 00 a S 15 para añadir/quitar un sector. Los 17 bloques reservados
+  (fabricante y trailers) no pueden seleccionarse.
+- Escribe notas Campo de hasta 9 bytes UTF-8 por bloque o usa Rellenar
+  ejemplo para generar notas LAB-xx. Máximo teórico: 423 bytes de texto.
+- Con una tarjeta de laboratorio y la misma clave A/B conocida en todos
+  los bloques seleccionados, escribe el conjunto. Espera la verificación.
+- Sin cambiar la selección, lee el conjunto de origen. Deben ser notas
+  Campo válidas. Las notas y posiciones se muestran en el origen guardado.
+- Coloca otra tarjeta de laboratorio (UID distinto); introduce su clave
+  conocida de los bloques y pulsa Copiar conjunto y verificar.
+- El destino se inspecciona entero primero y deben ser bloques vacíos o
+  notas Campo válidas. Cada escritura se relee y verifica por separado.
+- La copia conserva las posiciones del origen guardado. No copia los UID,
+  claves A/B, configuración de seguridad, bloques de fabricante ni trailers.
+  No restaura volcados arbitrarios ni credenciales de acceso/transporte.
+- Mantén una única tarjeta en la antena durante cada operación. La
+  identificación por UID no distingue dos chips con UID idéntico. Una
+  interrupción puede dejar una copia parcial; lee el destino para comprobarlo.
+  El cliente Iceman puede conservar comandos en su registro local.
+- Las otras pestañas (T55xx, NDEF, notas individuales, editor/comparador
+  offline, inventario, consola y archivos) permanecen disponibles. No hay
+  clonación RF de T55xx.
+
+PRUEBAS REALIZADAS
+------------------
+Compilación Go de Windows PE32+ x64 y Linux. Pruebas Go de todas las
+operaciones de laboratorio, incluidos lotes, selección, rechazo de
+bloques reservados y datos ajenos a Campo, preflight, UID distinto,
+verificación, fallo parcial y regresiones. Tests JavaScript de DOM
+simulado de interfaz y nuevo mapa. Servidor local Linux real: recursos
+y API sin dispositivo. No se pudo lanzar Chromium completo en el entorno
+de compilación (falta su binario) y no se probó físicamente Windows
+ni escritura/lectura RF con un Proxmark3. Comprueba primero con unos
+pocos bloques de dos tarjetas de prueba; no utilices tarjetas operativas.
+
+La edición se distribuye con fuentes y licencias en un ZIP separado.
